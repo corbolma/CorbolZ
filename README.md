@@ -31,3 +31,7 @@ Scarica `CorbolZ-Setup-X.Y.Z.exe` da [Releases](https://github.com/corbolma/Corb
     build-installer.bat [patch]   crea dist\CorbolZ-Setup-X.Y.Z.exe e ne stampa lo SHA-256
 
 Vedi [Compilare e rilasciare](wiki/Compilare-e-rilasciare.md). Licenza MIT.
+
+### Assistente IA e dati personali
+
+**Assistente IA e dati personali.** Verso i servizi in rete (Claude, Claude Code, OpenAI, Mistral...) nome del PC e dell'utente, email, telefoni, IBAN, codici fiscali e chiavi partono come segnaposti e tornano veri solo sul PC. Con **Stesse impostazioni in tutte le app Corbol** servizio, chiavi, modelli e dati personali sono in comune con le altre app (`%APPDATA%\Corbol\ai.txt`, chiavi cifrate); si possono scegliere anche da CorbolSuite, pulsante **Assistente IA**.
