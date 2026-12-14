@@ -16,6 +16,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using System.Windows.Forms.Integration;
+using Corbol;
 
 namespace CorbolZ
 {
@@ -141,7 +142,7 @@ namespace CorbolZ
             for (int round = 0; round < 5; round++)
             {
                 var sw = Stopwatch.StartNew();
-                var res = provider.Run(req, CancellationToken.None);
+                var res = provider.Run(req, null, CancellationToken.None);
                 if (!res.Ok) { Console.WriteLine(res.Error); return 1; }
                 var r = AssistantParse.Parse(res.Text);
                 Console.WriteLine("--- " + sw.Elapsed.TotalSeconds.ToString("0") + " s, JSON: " + r.IsJson + "\n" + r.Say);
@@ -1178,7 +1179,7 @@ namespace CorbolZ
             p.AiCancel = new CancellationTokenSource();
             var token = p.AiCancel.Token;
             p.AiStart = DateTime.Now;
-            var cc = provider as ClaudeCodeProvider;
+            var cc = AiCore.Unwrap(provider) as ClaudeCodeEngine;   // il motore vero, dentro l'anonimizzazione
             if (cc != null && cc.Web)   // ricerche su internet: si vedono nella riga di attesa
             {
                 localStatus = null;
@@ -1188,7 +1189,7 @@ namespace CorbolZ
             ThreadPool.QueueUserWorkItem(delegate
             {
                 AiResult res;
-                try { res = provider.Run(req, token); }
+                try { res = provider.Run(req, null, token); }
                 catch (Exception ex) { res = new AiResult { Error = ex.Message }; }
                 try { BeginInvoke((Action)(() => OnAnswer(p, res))); } catch { }
             });

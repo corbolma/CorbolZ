@@ -23,7 +23,7 @@ if exist corbolz.ico set ICON=/win32icon:corbolz.ico
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll /r:System.Numerics.dll ^
   /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll ^
   /r:"%WPF%\PresentationCore.dll" /r:"%WPF%\PresentationFramework.dll" /r:"%WPF%\WindowsBase.dll" /r:"%WPF%\WindowsFormsIntegration.dll" /r:System.Xaml.dll ^
-  CorbolZ.cs View4D.cs Scene.cs Presets.cs Zeta.cs Expr.cs Tests.cs Tabs.cs StepView.cs Data.cs Assistant.cs Ai.cs AiLocal.cs Updater.cs Lang.cs Version.cs CorbolLink.cs %LANGRES%
+  CorbolZ.cs View4D.cs Scene.cs Presets.cs Zeta.cs Expr.cs Tests.cs Tabs.cs StepView.cs Data.cs Assistant.cs Ai.cs AiLocal.cs Updater.cs Lang.cs Version.cs CorbolLink.cs CorbolAi.cs %LANGRES%
 if errorlevel 1 (
   echo Compilazione fallita.
   exit /b 1

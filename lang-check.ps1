@@ -9,7 +9,7 @@ $langDir = Join-Path $root 'lang'
 
 $lit = '"(?:[^"\\]|\\.)*"'
 $arg = "$lit(?:\s*\+\s*$lit)*"
-$call = [regex]"(?:\bL\.[TF]\(|\bMi\(|\bToggle\(\s*\w+\s*,)\s*$arg\s*,\s*(?<en>$arg)"
+$call = [regex]"(?:\bL\.[TF]\(|\bAiCore\.[TF]\(|(?<![\w.])T\(|\bMi\(|\bToggle\(\s*\w+\s*,)\s*$arg\s*,\s*(?<en>$arg)"
 
 function Join-Literals([string]$s) {
     $parts = [regex]::Matches($s, '"((?:[^"\\]|\\.)*)"') | ForEach-Object { $_.Groups[1].Value }
@@ -18,7 +18,7 @@ function Join-Literals([string]$s) {
 }
 
 $keys = New-Object System.Collections.Generic.List[string]
-foreach ($f in 'CorbolZ.cs', 'View4D.cs', 'StepView.cs', 'Scene.cs', 'Expr.cs', 'Presets.cs', 'Tabs.cs', 'Data.cs', 'Assistant.cs', 'Ai.cs', 'AiLocal.cs', 'Updater.cs', 'Setup.cs') {
+foreach ($f in 'CorbolZ.cs', 'View4D.cs', 'StepView.cs', 'Scene.cs', 'Expr.cs', 'Presets.cs', 'Tabs.cs', 'Data.cs', 'Assistant.cs', 'Ai.cs', 'AiLocal.cs', 'Updater.cs', 'Setup.cs', 'CorbolAi.cs') {
     $src = Get-Content -Raw -Encoding UTF8 (Join-Path $root $f)
     foreach ($m in $call.Matches($src)) {
         $k = Join-Literals $m.Groups['en'].Value
