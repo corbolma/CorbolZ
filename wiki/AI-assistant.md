@@ -39,7 +39,7 @@ It is still a language model: it can get an argument or a reference wrong. Steps
 | **OpenAI-compatible** | address, key and model of a *chat completions* service: OpenAI, OpenRouter, Ollama, LM Studio... |
 | **Local assistant on this PC** | no account or key, data stays here. At least 16 GB of RAM |
 
-Claude Code and the Claude API run at high effort: an answer usually takes 30–60 seconds, longer when computations are needed. **Stop** interrupts. Keys are encrypted with Windows DPAPI.
+With the Claude API the **Effort** is chosen in the settings. An answer usually takes 30–60 seconds, longer when computations are needed. **Stop** interrupts. Keys are encrypted with Windows DPAPI.
 
 ### Local assistant
 A model on your PC with [llama.cpp](https://github.com/ggml-org/llama.cpp): **Ministral 3 8B** (5.6 GB) or **Qwen3.5 9B** (6.1 GB), downloaded once with verified SHA-256. If another Corbol app already downloaded llama.cpp, CorbolZ uses that. At mathematics it is **much weaker** than Claude: fine for simple views, not for checking an argument.

@@ -39,7 +39,7 @@ Menu **⋯ → Assistente IA...**:
 | **Compatibile OpenAI** | indirizzo, chiave e modello di un servizio *chat completions*: OpenAI, OpenRouter, Ollama, LM Studio... |
 | **Assistente locale sul PC** | niente account né chiave, i dati non escono. Almeno 16 GB di RAM |
 
-Claude Code e l'API di Claude lavorano con impegno alto: una risposta richiede di solito 30–60 secondi, di più se servono conti. **Ferma** interrompe. Le chiavi sono cifrate con DPAPI di Windows.
+Con l'API di Claude l'**Impegno** si sceglie nelle impostazioni. Una risposta richiede di solito 30–60 secondi, di più se servono conti. **Ferma** interrompe. Le chiavi sono cifrate con DPAPI di Windows.
 
 ### Assistente locale
 Un modello sul tuo PC con [llama.cpp](https://github.com/ggml-org/llama.cpp): **Ministral 3 8B** (5,6 GB) o **Qwen3.5 9B** (6,1 GB), scaricati una volta sola con SHA-256 verificato. Se un'altra app Corbol ha già scaricato llama.cpp, CorbolZ usa quello. In matematica è **molto meno capace** di Claude: va bene per le viste semplici, non per controllare un ragionamento.
