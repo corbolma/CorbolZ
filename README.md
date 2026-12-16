@@ -14,6 +14,7 @@ L'ipotesi di Riemann in un piano cartesiano multidimensionale, con un assistente
 - **Taccuino**: ogni passo è un teorema noto, una deduzione, una verifica numerica, una congettura, una lacuna o è smentito. La *prova D–H* chiede se varrebbe anche per Davenport–Heilbronn, che ha la stessa simmetria ma zeri fuori dalla retta: se sì, non può bastare.
 - **Calcola** (formule con numeri complessi) e **JSON** (ogni scena si può cambiare a mano).
 - **Grafici dai dati**: una tabella (file `.csv`/`.tsv`, oppure mandata da CorbolCalc o CorbolPad con *Apri in*) diventa una scena: le colonne di numeri sono x, y, z, la quarta dimensione w e il colore; una colonna di testo dà le etichette. Con ⋯ → *Manda i dati a* i punti della scena tornano tabella in CorbolCalc.
+- **La memoria di CorbolPrompt come cervello in 3D**: `(brain-map)`, nella sua scheda Lisp, la apre qui, anche in una vista piatta. Un clic su un punto mostra domanda e risposta; l'assistente non le riceve.
 - **Aggiornamenti automatici** da GitHub, con controllo SHA-256.
 
 I conti sono in doppia precisione: indizi e controesempi, non dimostrazioni.

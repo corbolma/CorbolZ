@@ -46,3 +46,17 @@ Al massimo 8, diventano cursori. Nomi vietati: `i e pi s u v t n`.
 | `text` | `at: [x, y, z, w]`, `text` | |
 
 Coordinate `x`, `y`, `z`, `w`. `color`: `"#rrggbb"` o una formula con `colormap` (`phase` per gli angoli, `viridis`, `heat`, `diverging`, `gray`) e, se serve, `color_range`. `opacity` da 0,05 a 1. Nelle scritte `{formula:formato}`. Al massimo 40 oggetti; una scena che richiede più di 90 secondi viene fermata.
+
+`"back": false` su una superficie trasparente mostra solo lo strato più vicino: un solido chiuso resta uniforme.
+
+## Più viste, disegni piani, schede
+*Dalla 0.6.0.*
+
+| Campo della scena | Effetto |
+|---|---|
+| `views: [{"name": "...", "objects": [...]}, ...]` | più viste della stessa scena, con un pulsante per ognuna; quello che una vista scrive prende il posto di quello della scena |
+| `show` | la vista che si vede (da 0) |
+| `flat: true` | disegno piano in x e y, visto dall'alto: non si gira |
+| `frame: false` | senza la scatola degli assi |
+| `cards: [["domanda", "risposta", "nota"], ...]` | testi da scrivere nella scheda **Assistente** al clic. Un oggetto `points` con `data` li richiama per numero (da 0): `"data": {"rows": [...], "cards": [0, 1, ...]}` |
+| `private: true` | la scena non va all'assistente né alle altre app, e non si salva da sola |

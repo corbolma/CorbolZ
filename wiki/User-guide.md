@@ -25,6 +25,15 @@ Buttons: **Perspective**, **Front**, **Top**, **Right** (keys 1–4), **Fit**, *
 ## The fourth dimension
 The graph of ζ lives in four real dimensions: the point (σ, t) and the value (Re ζ, Im ζ). Three are in the space you see, the fourth (**W**, in orange) shows when you rotate: the **XW**, **YW** and **ZW** sliders turn the object in those planes and CorbolZ projects the result to 3D. At 0° W is hidden; with ZW at 90° you see it in place of Z. The grey edges are those of a hypercube.
 
+## The map of the memory
+*Since 0.6.0.* In the Lisp tab of **CorbolPrompt** (0.15.0 or newer) `(brain-map)` draws its memory here: each point is a question already asked with its answer, closer to the centre the more you use it.
+
+![The memory as a 3D brain](https://raw.githubusercontent.com/corbolma/CorbolZ/main/docs/cervello.png)
+
+- The buttons above the drawing change the view: **3D brain** turns like the other scenes; **Flat** is seen from above, drag to move it and use the wheel to zoom.
+- A **click on a point** writes its question and answer in the **Assistant** tab.
+- It is a **private** scene: the assistant receives neither the drawing nor those texts, the other apps cannot read it and autosave skips it. **Save** and **Save image...** do write it to disk, if you ask for it.
+
 ## Parameters
 If the scene has parameters (σ, the number of zeros, λ...) sliders appear: the scene is recomputed as you move them. **▶** animates them back and forth.
 

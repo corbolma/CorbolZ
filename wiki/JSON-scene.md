@@ -46,3 +46,17 @@ At most 8, they become sliders. Forbidden names: `i e pi s u v t n`.
 | `text` | `at: [x, y, z, w]`, `text` | |
 
 Coordinates `x`, `y`, `z`, `w`. `color`: `"#rrggbb"` or a formula with a `colormap` (`phase` for angles, `viridis`, `heat`, `diverging`, `gray`) and, if needed, `color_range`. `opacity` from 0.05 to 1. In labels `{formula:format}`. At most 40 objects; a scene needing more than 90 seconds is stopped.
+
+`"back": false` on a transparent surface shows only the nearest layer: a closed solid stays uniform.
+
+## Several views, flat drawings, cards
+*Since 0.6.0.*
+
+| Scene field | Effect |
+|---|---|
+| `views: [{"name": "...", "objects": [...]}, ...]` | several views of the same scene, with a button for each; what a view writes replaces what the scene says |
+| `show` | the view on screen (from 0) |
+| `flat: true` | flat drawing in x and y, seen from above: it does not turn |
+| `frame: false` | without the box of the axes |
+| `cards: [["question", "answer", "note"], ...]` | texts to write in the **Assistant** tab on a click. A `points` object with `data` refers to them by number (from 0): `"data": {"rows": [...], "cards": [0, 1, ...]}` |
+| `private: true` | the scene does not go to the assistant or to the other apps, and is not autosaved |

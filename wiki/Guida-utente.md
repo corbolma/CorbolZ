@@ -25,6 +25,15 @@ Pulsanti: **Prospettiva**, **Fronte**, **Alto**, **Destra** (tasti 1–4), **Inq
 ## La quarta dimensione
 Il grafico di ζ vive in quattro dimensioni reali: il punto (σ, t) e il valore (Re ζ, Im ζ). Tre stanno nello spazio che vedi, la quarta (**W**, in arancione) si vede ruotando: i cursori **XW**, **YW** e **ZW** girano l'oggetto in quei piani e CorbolZ proietta il risultato in 3D. A 0° la W è nascosta; con ZW a 90° si vede al posto della Z. Gli spigoli grigi sono quelli di un ipercubo.
 
+## La mappa della memoria
+*Dalla 0.6.0.* Nella scheda Lisp di **CorbolPrompt** (dalla 0.15.0) `(brain-map)` disegna qui la sua memoria: ogni punto è una domanda già fatta con la sua risposta, più vicina al centro se la usi di più.
+
+![La memoria come cervello in 3D](https://raw.githubusercontent.com/corbolma/CorbolZ/main/docs/cervello.png)
+
+- I pulsanti sopra il disegno cambiano vista: **Cervello 3D** si gira come le altre scene; **Piatta** è vista dall'alto, si sposta trascinando e si ingrandisce con la rotellina.
+- Un **clic su un punto** scrive domanda e risposta nella scheda **Assistente**.
+- È una scena **privata**: l'assistente non riceve né il disegno né quei testi, le altre app non la leggono e il salvataggio automatico la salta. **Salva** e **Salva immagine...** invece la scrivono su disco, se lo chiedi tu.
+
 ## Parametri
 Se la scena ha parametri (σ, il numero di zeri, λ...) compaiono i cursori: la scena si ricalcola mentre li muovi. **▶** li anima avanti e indietro.
 
