@@ -31,6 +31,7 @@ The graph of ζ lives in four real dimensions: the point (σ, t) and the value (
 ![The memory as a 3D brain](https://raw.githubusercontent.com/corbolma/CorbolZ/main/docs/cervello.png)
 
 - The buttons above the drawing change the view: **3D brain** turns like the other scenes; **Flat** is seen from above, drag to move it and use the wheel to zoom.
+- The **Days without using them** slider (with CorbolPrompt 0.16.0 or newer) shows where the knowledge will end up if you stop using it; **▶** animates it.
 - A **click on a point** writes its question and answer in the **Assistant** tab.
 - It is a **private** scene: the assistant receives neither the drawing nor those texts, the other apps cannot read it and autosave skips it. **Save** and **Save image...** do write it to disk, if you ask for it.
 

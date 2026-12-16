@@ -9,6 +9,7 @@ using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Corbol;
@@ -48,6 +49,7 @@ namespace CorbolZ
         public string[] Labels;
         public string[] Details;         // punti: che cosa mostrare al clic al posto delle coordinate
         public string[][] Cards;         // punti: domanda, risposta e nota, da scrivere nel riquadro dell'assistente al clic
+        public string Key;               // superficie che non dipende dai parametri: com'è scritta, per riusarla quando si muove un cursore
         public int Count { get { return X.Length; } }
     }
 
@@ -180,7 +182,8 @@ namespace CorbolZ
             return "Current scene (JSON):\n" + AiJson.Json.Serialize(scene) + "\n" + (built != null ? "Ranges: " + built.RangesText() + "\n" : "");
         }
 
-        public static BuiltScene Build(object scene, CancellationToken cancel)
+        // prev = la stessa scena con altri valori dei parametri: le superfici che non ne dipendono non si ricalcolano
+        public static BuiltScene Build(object scene, CancellationToken cancel, BuiltScene prev = null)
         {
             if (Dict(scene) == null) throw new ExprException(L.T("la scena deve essere un oggetto JSON con \"objects\"", "the scene must be a JSON object with \"objects\""));
             scene = Effective(scene);
@@ -191,6 +194,8 @@ namespace CorbolZ
             Expr.Token = cancel;
             var ctx = new Ctx { Scope = new ExprScope(), Env = new Complex[ExprScope.Size], Cancel = cancel };
             foreach (var p in b.Params) ctx.Env[ctx.Scope.Add(p.Name)] = p.Value;
+
+            var usesParams = b.Params.Count == 0 ? null : new Regex(@"\b(" + string.Join("|", b.Params.Select(p => Regex.Escape(p.Name))) + @")\b");
 
             var axes = Get(scene, "axes");
             string[] names = { "x", "y", "z", "w" };
@@ -235,7 +240,13 @@ namespace CorbolZ
                     SceneObj so;
                     switch (type)
                     {
-                        case "surface": so = Surface(o, ctx); break;
+                        case "surface":
+                            string key = AiJson.Json.Serialize(o);
+                            if (usesParams != null && usesParams.IsMatch(key)) key = null;
+                            so = prev == null || key == null ? null : prev.Objects.FirstOrDefault(x => x.Key == key);
+                            if (so == null) so = Surface(o, ctx);
+                            so.Key = key;
+                            break;
                         case "curve": so = Get(o, "data") != null ? DataObj(o, ctx, true) : Curve(o, ctx); break;
                         case "points": so = Get(o, "data") != null ? DataObj(o, ctx, false) : PointsObj(o, ctx); break;
                         case "text": so = TextObj(o, ctx); break;

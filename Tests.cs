@@ -135,6 +135,13 @@ namespace CorbolZ
             Is("la prima", !vb.Flat && vb.Objects[0].Kind == "surface" && !vb.Objects[0].Back);
             Is("le schede non vanno all'assistente", !SceneBuilder.ForAi(two, vb).Contains("risposta"));
 
+            // muovendo un cursore si ricalcola solo quello che ne dipende
+            var mv = js("{\"params\":[{\"name\":\"d\",\"min\":0,\"max\":9,\"value\":1}],\"objects\":[{\"type\":\"surface\",\"x\":\"u\",\"y\":\"v\",\"z\":\"0\"},{\"type\":\"surface\",\"z\":\"d*u\"},{\"type\":\"points\",\"data\":{\"rows\":[[1,2,3]]},\"x\":\"c1*d\"}]}");
+            var m1 = SceneBuilder.Build(mv, global::System.Threading.CancellationToken.None);
+            ((global::System.Collections.Generic.IDictionary<string, object>)AiJson.Get(mv, "params", 0))["value"] = 4;
+            var m2 = SceneBuilder.Build(mv, global::System.Threading.CancellationToken.None, m1);
+            Is("superficie ferma riusata, le altre no", ReferenceEquals(m1.Objects[0], m2.Objects[0]) && !ReferenceEquals(m1.Objects[1], m2.Objects[1]) && m2.Objects[2].X[0] == 4);
+
             Console.WriteLine(ok + " prove superate, " + bad + " fallite");
             return bad == 0 ? 0 : 1;
         }

@@ -31,6 +31,7 @@ Il grafico di ζ vive in quattro dimensioni reali: il punto (σ, t) e il valore 
 ![La memoria come cervello in 3D](https://raw.githubusercontent.com/corbolma/CorbolZ/main/docs/cervello.png)
 
 - I pulsanti sopra il disegno cambiano vista: **Cervello 3D** si gira come le altre scene; **Piatta** è vista dall'alto, si sposta trascinando e si ingrandisce con la rotellina.
+- Il cursore **Giorni senza usarle** (con CorbolPrompt 0.16.0 o più nuovo) mostra dove finiranno le conoscenze se non le usi più; **▶** lo anima.
 - Un **clic su un punto** scrive domanda e risposta nella scheda **Assistente**.
 - È una scena **privata**: l'assistente non riceve né il disegno né quei testi, le altre app non la leggono e il salvataggio automatico la salta. **Salva** e **Salva immagine...** invece la scrivono su disco, se lo chiedi tu.
 

@@ -644,6 +644,7 @@ namespace CorbolZ
                     r.Playing = !r.Playing;
                     r.Play.Text = r.Playing ? "■" : "▶";
                     if (r.Playing) { PushUndo(cur); animTimer.Start(); }
+                    else if (!code.Focused) UpdateCode(cur);
                 };
                 AddRow(n++, p.Label, row.Bar, row.Value, row.Play, rowH);
                 rows.Add(row);
@@ -709,7 +710,7 @@ namespace CorbolZ
                 var d = o as IDictionary<string, object>;
                 if (d != null && AiJson.Str(d, "name") == r.P.Name) { d["value"] = v; break; }
             }
-            cur.Dirty = true;
+            if (!PrivateScene) cur.Dirty = true;   // la mappa della memoria si guarda soltanto: niente "da salvare"
             UpdateTitle();
             Rebuild(cur);
         }
@@ -730,8 +731,10 @@ namespace CorbolZ
 
         void StopAnimations()
         {
+            bool was = rows.Any(r => r.Playing);
             foreach (var r in rows) { r.Playing = false; r.Play.Text = "▶"; }
             animTimer.Stop();
+            if (was && !code.Focused) UpdateCode(cur);
         }
 
         void SyncRot()
@@ -782,12 +785,13 @@ namespace CorbolZ
             p.BuildPending = false;
             if (p == cur) stInfo.Text = L.T("Calcolo della scena…", "Computing the scene…");
             docTabs.Invalidate();
+            var prev = keepView ? p.Built : null;
             var sw = Stopwatch.StartNew();
             ThreadPool.QueueUserWorkItem(delegate
             {
                 BuiltScene b = null;
                 string err = null;
-                try { b = SceneBuilder.Build(scene, cts.Token); }
+                try { b = SceneBuilder.Build(scene, cts.Token, prev); }
                 catch (OperationCanceledException) { err = L.T("la scena è troppo pesante: più di 90 secondi di calcolo", "the scene is too heavy: more than 90 seconds of computation"); }
                 catch (Exception ex) { err = ex.Message; }
                 try
@@ -828,7 +832,7 @@ namespace CorbolZ
             Build(p, copy, true, err =>
             {
                 stWarn.Text = p == cur && err != null ? err : "";
-                if (p == cur && !p.BuildPending && !code.Focused) UpdateCode(p);
+                if (p == cur && !p.BuildPending && !code.Focused && !rows.Any(r => r.Playing)) UpdateCode(p);   // mentre si anima no: alla fine
             });
         }
 
@@ -937,7 +941,7 @@ namespace CorbolZ
             var c = pi.Card;
             if (c == null || c.Length < 2) return;
             tabs.SelectedTab = pageChat;
-            if (ReferenceEquals(p.LastCard, c) && p.Chat.TextLength == p.LastCardEnd) return;   // ancora lo stesso punto
+            if (p.LastCard != null && p.LastCard.SequenceEqual(c) && p.Chat.TextLength == p.LastCardEnd) return;   // ancora lo stesso punto
             Say(p, "● " + c[0], c[1], Color.FromArgb(40, 90, 190));
             if (c.Length > 2 && !string.IsNullOrEmpty(c[2]))
             {

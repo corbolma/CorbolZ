@@ -62,6 +62,10 @@ namespace CorbolZ
 
         // cosa c'è sotto ogni mesh, per il clic
         class MeshInfo { public SceneObj Obj; public int[] Index; }   // Index[k] = punto dell'oggetto per il vertice k
+        // superfici già disegnate: muovendo un cursore quelle che non cambiano (SceneObj.Key) si riusano
+        class Drawn { public GeometryModel3D Model; public MeshInfo Info; }
+        Dictionary<SceneObj, Drawn> drawn = new Dictionary<SceneObj, Drawn>();
+        string drawnAxes = "";
         readonly Dictionary<MeshGeometry3D, MeshInfo> meshes = new Dictionary<MeshGeometry3D, MeshInfo>();
 
         class Label { public TextBlock Block; public Func<Point3D> At; public bool Center; }
@@ -167,9 +171,13 @@ namespace CorbolZ
             var solid = new Model3DGroup();
             var trans = new List<Model3D>();
             AddFrame(solid);
+            string axes = scene.HasW ? null : string.Join(";", scene.Axes.Select(a => a.Lo.ToString("R") + " " + a.Hi.ToString("R") + " " + a.Length.ToString("R")));
+            var old = axes != null && axes == drawnAxes ? drawn : new Dictionary<SceneObj, Drawn>();
+            drawn = new Dictionary<SceneObj, Drawn>();
+            drawnAxes = axes;
             foreach (var o in scene.Objects)
             {
-                GeometryModel3D g = o.Kind == "surface" ? SurfaceMesh(o) : o.Kind == "curve" ? CurveMesh(o) : o.Kind == "points" ? PointsMesh(o) : null;
+                GeometryModel3D g = o.Kind == "surface" ? Surface(o, old) : o.Kind == "curve" ? CurveMesh(o) : o.Kind == "points" ? PointsMesh(o) : null;
                 if (g != null && o.Opacity >= 1) solid.Children.Add(g);
                 else if (g != null)
                 {
@@ -236,6 +244,21 @@ namespace CorbolZ
             if (o.Cyclic) { double f = c / (2 * Math.PI); return f - Math.Floor(f); }
             double t = (c - o.ColLo) / (o.ColHi - o.ColLo);
             return Math.Max(0.004, Math.Min(0.996, t));
+        }
+
+        GeometryModel3D Surface(SceneObj o, Dictionary<SceneObj, Drawn> old)
+        {
+            Drawn d;
+            if (old.TryGetValue(o, out d)) meshes[(MeshGeometry3D)d.Model.Geometry] = d.Info;
+            else
+            {
+                var g = SurfaceMesh(o);
+                if (g == null || o.Key == null || scene.HasW) return g;
+                g.Freeze();
+                d = new Drawn { Model = g, Info = meshes[(MeshGeometry3D)g.Geometry] };
+            }
+            drawn[o] = d;
+            return d.Model;
         }
 
         GeometryModel3D SurfaceMesh(SceneObj o)
