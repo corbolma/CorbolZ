@@ -112,6 +112,17 @@ namespace CorbolZ
             foreach (var p in Preset.All())
                 try { SceneBuilder.Build(p.Scene(), global::System.Threading.CancellationToken.None); ok++; }
                 catch (Exception ex) { bad++; Console.WriteLine("ERRORE vista " + p.Id + ": " + ex.Message); }
+            // scene private e con dettagli (la mappa della memoria, da CorbolPrompt)
+            Func<string, object> js = s => AiJson.Json.DeserializeObject(s);
+            var map = js("{\"private\":true,\"frame\":false,\"objects\":[{\"type\":\"points\",\"data\":{\"rows\":[[1,2,3],[4,5,6]],\"labels\":[\"{x}\",\"\"],\"details\":[\"uno\",\"due\"]},\"color\":\"#4FB3FF\"}]}");
+            Is("scena privata", SceneBuilder.IsPrivate(map) && !SceneBuilder.IsPrivate(js("{\"private\":\"no\"}")) && !SceneBuilder.IsPrivate(null));
+            var mb = SceneBuilder.Build(map, global::System.Threading.CancellationToken.None);
+            Is("la scena privata non va all'assistente", !SceneBuilder.ForAi(map, mb).Contains("uno") && !SceneBuilder.ForAi(map, mb).Contains("rows") && SceneBuilder.ForAi(js("{\"title\":\"uno\"}"), null).Contains("uno"));
+            Is("senza cornice, con i dettagli", !mb.Frame && mb.Objects[0].Details[1] == "due" && mb.Objects[0].Labels[0] == "{x}");
+            var many = new global::System.Collections.Generic.Dictionary<string, object> { { "objects", new object[] { new global::System.Collections.Generic.Dictionary<string, object> { { "type", "points" },
+                { "data", new global::System.Collections.Generic.Dictionary<string, object> { { "rows", Enumerable.Range(0, 200).Select(i => (object)new object[] { i, i, i }).ToArray() }, { "labels", Enumerable.Range(0, 200).Select(i => i < 80 ? "a" : "").ToArray() } } } } } } };
+            Is("80 etichette su 200 punti", SceneBuilder.Build(many, global::System.Threading.CancellationToken.None).Objects[0].Labels != null);
+
             Console.WriteLine(ok + " prove superate, " + bad + " fallite");
             return bad == 0 ? 0 : 1;
         }

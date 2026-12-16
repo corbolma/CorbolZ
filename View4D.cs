@@ -22,8 +22,10 @@ namespace CorbolZ
     {
         public SceneObj Obj;
         public double U, V, X, Y, Z, W;
+        public string Detail;
         public string Text(BuiltScene s)
         {
+            if (!string.IsNullOrEmpty(Detail)) return Obj.Name + ":  " + Detail;
             var ci = CultureInfo.CurrentCulture;
             string head = Obj.Kind == "surface" ? string.Format(ci, "u = {0:0.#####}, v = {1:0.#####}", U, V)
                         : Obj.Kind == "curve" ? string.Format(ci, "t = {0:0.#####}", U) : string.Format(ci, "n = {0:0}", U);
@@ -481,9 +483,10 @@ namespace CorbolZ
                     if ((c & bit) == 0)
                     {
                         var q = corner(c | bit);
-                        edges.Segment(mp, Map(q[0], q[1], q[2], q[3]), 0.16, 0, 0, 0, 0);
+                        if (scene.Frame) edges.Segment(mp, Map(q[0], q[1], q[2], q[3]), 0.16, 0, 0, 0, 0);
                     }
             }
+            if (!scene.Frame) return;
             foreach (double x in Ticks(a[0], 6)) grid.Segment(Map(x, a[1].Lo, a[2].Lo, a[3].Lo), Map(x, a[1].Hi, a[2].Lo, a[3].Lo), 0.1, 0, 0, 0, 0);
             foreach (double y in Ticks(a[1], 8)) grid.Segment(Map(a[0].Lo, y, a[2].Lo, a[3].Lo), Map(a[0].Hi, y, a[2].Lo, a[3].Lo), 0.1, 0, 0, 0, 0);
             if (!edges.Empty) g.Children.Add(Plain(edges.Mesh(), LineColor));
@@ -633,6 +636,8 @@ namespace CorbolZ
             double w = ActualWidth, h = ActualHeight;
             if (w < 10 || h < 10) { w = 1000; h = 700; }
             var b = bounds.IsEmpty ? new Rect3D(-50, -50, -35, 100, 100, 70) : bounds;
+            if (scene != null && !scene.Frame)   // senza la scatola gli angoli sono vuoti: si inquadra più da vicino
+                b = new Rect3D(b.X + b.SizeX * 0.19, b.Y + b.SizeY * 0.19, b.Z + b.SizeZ * 0.19, b.SizeX * 0.62, b.SizeY * 0.62, b.SizeZ * 0.62);
             target = new Point3D(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + b.SizeZ / 2);
             double y = yaw * Math.PI / 180, p = pitch * Math.PI / 180;
             var dir = new Vector3D(Math.Cos(p) * Math.Cos(y), Math.Cos(p) * Math.Sin(y), Math.Sin(p));
@@ -719,7 +724,7 @@ namespace CorbolZ
 
         PickInfo Hit(Point at)
         {
-            PickInfo info = null;
+            PickInfo info = null, glass = null;
             VisualTreeHelper.HitTest(viewport, null, r =>
             {
                 var rr = r as RayMeshGeometry3DHitTestResult;
@@ -731,9 +736,12 @@ namespace CorbolZ
                 if (o.Kind == "points") { b = c = a; }
                 Func<double[], double> mix = v => v[a] * wa + v[b] * wb + v[c] * wc;
                 info = new PickInfo { Obj = o, U = mix(o.U), V = mix(o.V), X = mix(o.X), Y = mix(o.Y), Z = mix(o.Z), W = mix(o.W) };
+                if (o.Kind == "points" && o.Details != null) info.Detail = o.Details[a];
+                // una superficie quasi trasparente lascia passare il clic: conta solo se dietro non c'è altro
+                if (o.Kind == "surface" && o.Opacity < 0.5) { glass = glass ?? info; info = null; return HitTestResultBehavior.Continue; }
                 return HitTestResultBehavior.Stop;
             }, new PointHitTestParameters(at));
-            return info;
+            return info ?? (scene != null && scene.Frame ? glass : null);
         }
 
         // --- immagini ---

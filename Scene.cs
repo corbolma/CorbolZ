@@ -45,6 +45,7 @@ namespace CorbolZ
         public int Rgb = 0xFF8C28;
         public double Opacity = 1, Size = 1;
         public string[] Labels;
+        public string[] Details;         // punti: che cosa mostrare al clic al posto delle coordinate
         public int Count { get { return X.Length; } }
     }
 
@@ -58,6 +59,7 @@ namespace CorbolZ
         public double Yaw = -60, Pitch = 24, Persp;
         public double[] Rot4 = { 0, 0, 0 };
         public int Points;
+        public bool Frame = true;        // "frame": false = senza la scatola degli assi
 
         public string RangesText()
         {
@@ -121,11 +123,24 @@ namespace CorbolZ
             }
         }
 
+        // "private": true = contiene dati dell'utente (la memoria del Lisp): l'assistente non la riceve, né come testo né come
+        // immagine, le altre app non la leggono e non si salva da sola
+        public static bool IsPrivate(object scene) { return Get(scene, "private") is bool && (bool)Get(scene, "private"); }
+
+        // La scena come la riceve l'assistente
+        public static string ForAi(object scene, BuiltScene built)
+        {
+            if (scene == null) return "Current scene: none.\n";
+            if (IsPrivate(scene)) return "Current scene: private data of the user, not sent to you (neither text nor image). If the question is about it, say so; send a new scene only if asked.\n";
+            return "Current scene (JSON):\n" + AiJson.Json.Serialize(scene) + "\n" + (built != null ? "Ranges: " + built.RangesText() + "\n" : "");
+        }
+
         public static BuiltScene Build(object scene, CancellationToken cancel)
         {
             if (Dict(scene) == null) throw new ExprException(L.T("la scena deve essere un oggetto JSON con \"objects\"", "the scene must be a JSON object with \"objects\""));
             var b = new BuiltScene { Title = AiJson.Str(scene, "title") ?? "", Note = AiJson.Str(scene, "note") ?? "" };
             b.Params = ReadParams(scene);
+            b.Frame = !(Get(scene, "frame") is bool) || (bool)Get(scene, "frame");
             Expr.Token = cancel;
             var ctx = new Ctx { Scope = new ExprScope(), Env = new Complex[ExprScope.Size], Cancel = cancel };
             foreach (var p in b.Params) ctx.Env[ctx.Scope.Add(p.Name)] = p.Value;
@@ -451,10 +466,16 @@ namespace CorbolZ
                         so.Labels[i] = lab(env);
                     }
                 }
-                else if (names != null && names.Count > 0 && nr <= MaxLabels)
+                else if (names != null && names.Cast<object>().Take(nr).Count(x => !string.IsNullOrEmpty(x as string)) <= MaxLabels && names.Count > 0)
                 {
                     so.Labels = new string[nr];
                     for (int i = 0; i < nr && i < names.Count; i++) so.Labels[i] = Convert.ToString(names[i], CultureInfo.InvariantCulture);
+                }
+                var details = List(Get(d, "details"));
+                if (details != null)
+                {
+                    so.Details = new string[nr];
+                    for (int i = 0; i < nr && i < details.Count; i++) so.Details[i] = Convert.ToString(details[i], CultureInfo.InvariantCulture);
                 }
             }
             ColorRange(o, so, ctx);

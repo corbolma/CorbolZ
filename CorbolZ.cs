@@ -72,6 +72,12 @@ namespace CorbolZ
                 f.Activate();
                 return f.AskFromLink(string.Join("\n", a)) ? "ok" : "busy: the assistant is still working on the current tab";
             });
+            // scene <titolo> <scena JSON>: una scena completa in una scheda nuova (la mappa della memoria, da CorbolPrompt)
+            Corbol.Link.Handle("scene", delegate (List<string> a)
+            {
+                if (a.Count < 2) throw new Exception(L.T("Mancano il titolo o la scena", "The title or the scene is missing"));
+                return Front().OpenScene(a[0], a[1]);
+            });
             // table <titolo> <tabella>: i dati in una scheda nuova; open <file .csv/.tsv/.corbolz>; get: i dati della scena come CSV
             Corbol.Link.Handle("table", delegate (List<string> a)
             {
@@ -84,7 +90,12 @@ namespace CorbolZ
                 foreach (var p in a) if (p.Trim().Length > 0) f.OpenFile(p);
                 return "ok";
             });
-            Corbol.Link.Handle("get", delegate (List<string> a) { return Front().DataCsv(); });
+            Corbol.Link.Handle("get", delegate (List<string> a)
+            {
+                var f = Front();
+                if (f.PrivateScene) throw new Exception(L.T("La scena è privata: non si manda alle altre app", "The scene is private: it is not sent to other apps"));
+                return f.DataCsv();
+            });
             Corbol.Link.Ready();
         }
 
@@ -1149,24 +1160,20 @@ namespace CorbolZ
                 return;
             }
             var sb = new StringBuilder();
-            if (p.Scene != null)
-            {
-                sb.Append("Current scene (JSON):\n").Append(AiJson.Json.Serialize(p.Scene)).Append('\n');
-                if (p.Built != null) sb.Append("Ranges: ").Append(p.Built.RangesText()).Append('\n');
-            }
-            else sb.Append("Current scene: none.\n");
+            bool hidden = SceneBuilder.IsPrivate(p.Scene);
+            sb.Append(SceneBuilder.ForAi(p.Scene, p.Built));
             if (p == cur && p.Built != null && p.Built.HasW)
             {
                 var r4 = view.Rot4;
                 sb.AppendFormat(CultureInfo.InvariantCulture, "Current 4D rotation (degrees): XW {0:0}, YW {1:0}, ZW {2:0}\n", r4[0], r4[1], r4[2]);
             }
-            if (p == cur && pick != null) sb.Append("Point clicked by the user: ").Append(pick.ForAi()).Append('\n');
+            if (p == cur && pick != null && !hidden) sb.Append("Point clicked by the user: ").Append(pick.ForAi()).Append('\n');
             sb.Append("Zeros computed: ").Append(Zeros.Count).Append(", verified with N(T): ").Append(Zeros.VerifiedCount).Append('\n');
             if (p.Steps.Count > 0) sb.Append("Notebook: ").Append(AiJson.Json.Serialize(p.Steps.Select(s => (object)s.ToJson(false)).ToList())).Append('\n');
             sb.Append(auto ? "\nMessage from the app:\n" : "\nUser request:\n").Append(userText);
 
             var msg = new AiMessage("user", sb.ToString());
-            if (p == cur && p.Built != null && !p.Building && AiSettings.SendImage)
+            if (p == cur && p.Built != null && !p.Building && !hidden && AiSettings.SendImage)
                 try { msg.Jpegs.Add(view.Snapshot(provider is LocalAi ? 400 : 720, p.Built.RangesText())); } catch { }
             msg.Jpegs.AddRange(images);
 
@@ -1709,6 +1716,35 @@ namespace CorbolZ
             return L.F("Disegnata la tabella ({0} righe)", "Table plotted ({0} rows)", rows == null ? 0 : rows.Count);
         }
 
+        // Una scena completa da un'altra app. Una scena privata con lo stesso titolo prende il posto di quella di prima.
+        public string OpenScene(string title, string json)
+        {
+            object scene;
+            try { scene = AiJson.Json.DeserializeObject(json); }
+            catch (Exception ex) { throw new Exception(L.T("JSON non valido:", "Invalid JSON:") + " " + ex.Message); }
+            SceneBuilder.Build(scene, CancellationToken.None);   // una scena sbagliata dà l'errore a chi la manda
+            string name = SafeName(string.IsNullOrWhiteSpace(title) ? L.T("Dati", "Data") : title.Trim());
+            bool hidden = SceneBuilder.IsPrivate(scene);
+            var old = hidden ? Projects.FirstOrDefault(x => x.Name == name && SceneBuilder.IsPrivate(x.Scene) && !x.Busy) : null;
+            if (old != null)
+            {
+                if (old != cur) Activate(old);
+                SetScene(old, scene, null, err => { old.Dirty = false; UpdateTitle(); });
+                return "ok";
+            }
+            var p = NewTabProject();
+            p.Name = name;
+            p.Scene = scene;
+            p.Dirty = !hidden;
+            if (!hidden) p.Steps.AddRange(Step.Starter());
+            Projects.Insert(Projects.IndexOf(cur) + 1, p);
+            Activate(p);
+            Autosave();
+            return "ok";
+        }
+
+        public bool PrivateScene { get { return cur != null && SceneBuilder.IsPrivate(cur.Scene); } }
+
         // I dati della scena della scheda attiva come CSV (per CorbolCalc)
         public string DataCsv()
         {
@@ -1771,7 +1807,7 @@ namespace CorbolZ
             try
             {
                 Directory.CreateDirectory(Settings.Dir);
-                var saved = Projects.Where(p => p.Scene != null).ToList();
+                var saved = Projects.Where(p => p.Scene != null && !SceneBuilder.IsPrivate(p.Scene)).ToList();
                 var list = saved.Select(p => { var d = ToJson(p); d["file"] = p.FilePath ?? ""; d["dirty"] = p.Dirty; return (object)d; }).ToList();
                 var o = new Dictionary<string, object> { { "app", "CorbolZ" }, { "tabs", list }, { "active", Math.Max(0, saved.IndexOf(cur)) } };
                 // prima su un file a parte: se l'app si chiude a metà il lavoro vecchio resta
