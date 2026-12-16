@@ -44,8 +44,10 @@ namespace CorbolZ
         public double ColLo, ColHi;
         public int Rgb = 0xFF8C28;
         public double Opacity = 1, Size = 1;
+        public bool Back = true;         // superficie: "back": false = si vede solo lo strato più vicino (un solido trasparente resta uniforme)
         public string[] Labels;
         public string[] Details;         // punti: che cosa mostrare al clic al posto delle coordinate
+        public string[][] Cards;         // punti: domanda, risposta e nota, da scrivere nel riquadro dell'assistente al clic
         public int Count { get { return X.Length; } }
     }
 
@@ -60,6 +62,7 @@ namespace CorbolZ
         public double[] Rot4 = { 0, 0, 0 };
         public int Points;
         public bool Frame = true;        // "frame": false = senza la scatola degli assi
+        public bool Flat;                // "flat": true = un disegno piano (x, y) visto dall'alto: si sposta e si ingrandisce, non si gira
 
         public string RangesText()
         {
@@ -127,6 +130,48 @@ namespace CorbolZ
         // immagine, le altre app non la leggono e non si salva da sola
         public static bool IsPrivate(object scene) { return Get(scene, "private") is bool && (bool)Get(scene, "private"); }
 
+        // Più viste della stessa scena: "views": [{"name", "objects", ...}, ...], "show": quale si vede (da 0).
+        // Quello che una vista scrive prende il posto di quello scritto nella scena.
+        public static List<string> ViewNames(object scene)
+        {
+            var l = List(Get(scene, "views"));
+            return l == null ? new List<string>() : l.Cast<object>().Select((v, i) => AiJson.Str(v, "name") ?? (i + 1).ToString()).ToList();
+        }
+
+        public static int Shown(object scene)
+        {
+            int n = ViewNames(scene).Count;
+            object s = Get(scene, "show");
+            return n == 0 || !(s is int) ? 0 : Math.Max(0, Math.Min(n - 1, (int)s));
+        }
+
+        static object Effective(object scene)
+        {
+            var views = List(Get(scene, "views"));
+            if (views == null || views.Count == 0 || Dict(scene) == null) return scene;
+            var v = Dict(views[Shown(scene)]);
+            if (v == null) return scene;
+            var d = new Dictionary<string, object>(Dict(scene));
+            foreach (var kv in v) d[kv.Key] = kv.Value;
+            return d;
+        }
+
+        // Le schede di un oggetto di punti: "data": {"cards": [indici]} in "cards": [[domanda, risposta, nota], ...] della scena
+        static string[][] Cards(object scene, object o, int count)
+        {
+            var all = List(Get(scene, "cards"));
+            var idx = List(Get(Get(o, "data"), "cards"));
+            if (all == null || idx == null) return null;
+            var r = new string[count][];
+            for (int i = 0; i < count && i < idx.Count; i++)
+            {
+                int k = idx[i] is int ? (int)idx[i] : -1;
+                var c = k >= 0 && k < all.Count ? List(all[k]) : null;
+                if (c != null) r[i] = c.Cast<object>().Select(x => Convert.ToString(x, CultureInfo.InvariantCulture)).ToArray();
+            }
+            return r;
+        }
+
         // La scena come la riceve l'assistente
         public static string ForAi(object scene, BuiltScene built)
         {
@@ -138,9 +183,11 @@ namespace CorbolZ
         public static BuiltScene Build(object scene, CancellationToken cancel)
         {
             if (Dict(scene) == null) throw new ExprException(L.T("la scena deve essere un oggetto JSON con \"objects\"", "the scene must be a JSON object with \"objects\""));
+            scene = Effective(scene);
             var b = new BuiltScene { Title = AiJson.Str(scene, "title") ?? "", Note = AiJson.Str(scene, "note") ?? "" };
             b.Params = ReadParams(scene);
             b.Frame = !(Get(scene, "frame") is bool) || (bool)Get(scene, "frame");
+            b.Flat = Get(scene, "flat") is bool && (bool)Get(scene, "flat");
             Expr.Token = cancel;
             var ctx = new Ctx { Scope = new ExprScope(), Env = new Complex[ExprScope.Size], Cancel = cancel };
             foreach (var p in b.Params) ctx.Env[ctx.Scope.Add(p.Name)] = p.Value;
@@ -169,6 +216,7 @@ namespace CorbolZ
             var view = Get(scene, "view");
             b.Yaw = ctx.Val(Get(view, "yaw"), b.Yaw); b.Pitch = Math.Max(-89.9, Math.Min(89.9, ctx.Val(Get(view, "pitch"), b.Pitch)));
             b.Persp = Math.Max(0, Math.Min(1, ctx.Val(Get(view, "persp"), 0)));
+            if (b.Flat) { b.Yaw = -90; b.Pitch = 89.9; }
             var rot = List(Get(view, "rot4"));
             if (rot != null) for (int i = 0; i < 3 && i < rot.Count; i++) b.Rot4[i] = ctx.Val(rot[i], 0);
 
@@ -194,6 +242,7 @@ namespace CorbolZ
                         default: throw new ExprException(L.F("tipo sconosciuto: «{0}» (surface, curve, points, text)", "unknown type: '{0}' (surface, curve, points, text)", type));
                     }
                     so.Kind = type; so.Name = name;
+                    if (type == "points") so.Cards = Cards(scene, o, so.Count);
                     if (type != "points" && so.Count > 0 && Enumerable.Range(0, so.Count).All(k => double.IsNaN(so.X[k] + so.Y[k] + so.Z[k] + so.W[k])))
                         throw new ExprException(L.T("nessun valore valido (tutti NaN): controlla gli intervalli", "no valid values (all NaN): check the ranges"));
                     if (so.Col == null && Get(o, "color") == null) so.Rgb = palette[idx % palette.Length];
@@ -309,7 +358,7 @@ namespace CorbolZ
             int su = sc.Add("u"), sv = sc.Add("v"), ss = sc.Add("s");
             var ex = Expr.Parse(Get(o, "x") ?? "u", sc); var ey = Expr.Parse(Get(o, "y") ?? "v", sc);
             var ez = Expr.Parse(Get(o, "z") ?? "0", sc); var ew = Expr.Parse(Get(o, "w") ?? "0", sc);
-            var so = new SceneObj { Nu = nu, Nv = nv };
+            var so = new SceneObj { Nu = nu, Nv = nv, Back = !(Get(o, "back") is bool) || (bool)Get(o, "back") };
             Expr col;
             Style(o, so, ctx, sc, out col);
             bool colorByZ = col == null && Get(o, "color") == null;

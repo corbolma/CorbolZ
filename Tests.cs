@@ -123,6 +123,18 @@ namespace CorbolZ
                 { "data", new global::System.Collections.Generic.Dictionary<string, object> { { "rows", Enumerable.Range(0, 200).Select(i => (object)new object[] { i, i, i }).ToArray() }, { "labels", Enumerable.Range(0, 200).Select(i => i < 80 ? "a" : "").ToArray() } } } } } } };
             Is("80 etichette su 200 punti", SceneBuilder.Build(many, global::System.Threading.CancellationToken.None).Objects[0].Labels != null);
 
+            // più viste della stessa scena e schede da leggere (la mappa della memoria)
+            var two = js("{\"private\":true,\"show\":1,\"cards\":[[\"domanda\",\"risposta\",\"nota\"]],\"views\":[{\"name\":\"A\",\"objects\":[{\"type\":\"surface\",\"z\":\"0\",\"back\":false}]}," +
+                         "{\"name\":\"B\",\"flat\":true,\"objects\":[{\"type\":\"points\",\"data\":{\"rows\":[[1,2,0],[2,1,0]],\"cards\":[0,7]}}]}]}");
+            var vb = SceneBuilder.Build(two, global::System.Threading.CancellationToken.None);
+            Is("nomi delle viste", string.Join(",", SceneBuilder.ViewNames(two)) == "A,B" && SceneBuilder.ViewNames(map).Count == 0);
+            Is("si vede la seconda, piatta dall'alto", SceneBuilder.Shown(two) == 1 && vb.Flat && vb.Pitch > 89 && vb.Objects.Count == 1 && vb.Objects[0].Kind == "points");
+            Is("schede", vb.Objects[0].Cards[0][1] == "risposta" && vb.Objects[0].Cards[1] == null);
+            ((global::System.Collections.Generic.IDictionary<string, object>)two)["show"] = 0;
+            vb = SceneBuilder.Build(two, global::System.Threading.CancellationToken.None);
+            Is("la prima", !vb.Flat && vb.Objects[0].Kind == "surface" && !vb.Objects[0].Back);
+            Is("le schede non vanno all'assistente", !SceneBuilder.ForAi(two, vb).Contains("risposta"));
+
             Console.WriteLine(ok + " prove superate, " + bad + " fallite");
             return bad == 0 ? 0 : 1;
         }

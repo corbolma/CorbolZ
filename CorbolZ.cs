@@ -228,6 +228,8 @@ namespace CorbolZ
         readonly ContextMenuStrip tabMenu = new ContextMenuStrip(), listMenu = new ContextMenuStrip();
         readonly TableLayoutPanel sliders = new TableLayoutPanel { Dock = DockStyle.Bottom, ColumnCount = 4, Height = 0, BackColor = Color.FromArgb(245, 247, 250), Padding = new Padding(8, 2, 8, 2) };
         readonly Panel chatBox = new Panel { Dock = DockStyle.Fill, BorderStyle = BorderStyle.FixedSingle, Padding = new Padding(6), BackColor = Color.White };
+        // le viste della scena, se ne ha più di una (la mappa della memoria: cervello in 3D o piatta)
+        readonly FlowLayoutPanel viewBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = false, Visible = false, BackColor = Color.FromArgb(245, 247, 250), Padding = new Padding(8, 5, 8, 5) };
         readonly TextBox input = new TextBox { Multiline = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, AcceptsReturn = false };
         readonly Button btSend = new Button(), btStop = new Button(), btMic = new Button(), btAttach = new Button(), btNewChat = new Button();
         readonly Label lbAttach = new Label { AutoSize = false, Dock = DockStyle.Top, Height = 0, ForeColor = Color.SteelBlue, Cursor = Cursors.Hand };
@@ -285,6 +287,7 @@ namespace CorbolZ
             status.Items.AddRange(new ToolStripItem[] { stZeros, stInfo, stWarn });
             split.Panel1.Controls.Add(host);
             split.Panel1.Controls.Add(sliders);
+            split.Panel1.Controls.Add(viewBar);
             split.Panel2.Controls.Add(tabs);
             Controls.Add(split);
             Controls.Add(docTabs);
@@ -803,6 +806,7 @@ namespace CorbolZ
                                 bool first = view.Scene == null;
                                 view.SetScene(b, keepView && !first);
                                 FillSliders();
+                                FillViews();
                             }
                             else if (!keepView) p.Camera = null;
                         }
@@ -840,7 +844,7 @@ namespace CorbolZ
                     p.Scene = scene;
                     if (!string.IsNullOrEmpty(name)) p.Name = SafeName(name);
                     p.Dirty = true;
-                    if (p == cur) OnPicked(null);
+                    if (p == cur) { OnPicked(null); FillViews(); }
                     UpdateCode(p);
                     UpdateTitle();
                     Autosave();
@@ -879,9 +883,76 @@ namespace CorbolZ
             stInfo.Text = pick != null ? pick.Text(b) : L.F("{0} punti · {1} dimensioni + colore · calcolata in {2:0.0} s", "{0} points · {1} dimensions + colour · computed in {2:0.0} s", b.Points, b.HasW ? 4 : 3, cur.Seconds);
         }
 
+        // I pulsanti delle viste, quando la scena ne ha più di una
+        void FillViews()
+        {
+            var names = SceneBuilder.ViewNames(cur.Scene);
+            int shown = SceneBuilder.Shown(cur.Scene);
+            viewBar.SuspendLayout();
+            if (!viewBar.Controls.Cast<Control>().Select(c => c.Text).SequenceEqual(names))
+            {
+                foreach (var c in viewBar.Controls.Cast<Control>().ToList()) c.Dispose();
+                for (int i = 0; i < names.Count; i++)
+                {
+                    int k = i;
+                    // AutoCheck spento: il pulsante si accende quando la vista c'è davvero
+                    var b = new RadioButton { Text = names[i], Appearance = Appearance.Button, AutoCheck = false, AutoSize = true, FlatStyle = FlatStyle.System, Padding = new Padding(8, 2, 8, 2), Margin = new Padding(0, 0, 6, 0), TabStop = false };
+                    b.Click += delegate { ShowView(k); };
+                    viewBar.Controls.Add(b);
+                }
+            }
+            for (int i = 0; i < viewBar.Controls.Count; i++) ((RadioButton)viewBar.Controls[i]).Checked = i == shown;
+            viewBar.Visible = names.Count > 1;
+            viewBar.ResumeLayout();
+        }
+
+        // Cambia solo come si guarda la scena: niente annulla e la scheda non diventa "da salvare"
+        void ShowView(int k)
+        {
+            var p = cur;
+            var scene = p.Scene as IDictionary<string, object>;
+            if (scene == null || p.AiCancel != null || k == SceneBuilder.Shown(scene)) return;
+            var copy = new Dictionary<string, object>(scene);
+            copy["show"] = k;
+            StopAnimations();
+            Build(p, copy, false, err =>
+            {
+                if (err == null && p.Scene == scene)
+                {
+                    bool typed = p == cur ? code.Modified : p.CodeModified;
+                    p.Scene = copy;
+                    if (!typed) UpdateCode(p);
+                }
+                if (p != cur) return;
+                stWarn.Text = err ?? "";
+                OnPicked(null);
+                FillViews();
+            });
+        }
+
+        // Un punto con la sua scheda: domanda e risposta nel riquadro dell'assistente. Solo da leggere: non entrano
+        // nella conversazione (History), quindi con la prossima richiesta non partono.
+        void SayCard(Project p, PickInfo pi)
+        {
+            var c = pi.Card;
+            if (c == null || c.Length < 2) return;
+            tabs.SelectedTab = pageChat;
+            if (ReferenceEquals(p.LastCard, c) && p.Chat.TextLength == p.LastCardEnd) return;   // ancora lo stesso punto
+            Say(p, "● " + c[0], c[1], Color.FromArgb(40, 90, 190));
+            if (c.Length > 2 && !string.IsNullOrEmpty(c[2]))
+            {
+                p.Chat.SelectionColor = Color.Gray;
+                p.Chat.AppendText(c[2] + "\n");
+                p.Chat.ScrollToCaret();
+            }
+            p.LastCard = c;
+            p.LastCardEnd = p.Chat.TextLength;
+        }
+
         void OnPicked(PickInfo pi)
         {
             pick = pi;
+            if (pi != null) SayCard(cur, pi);
             lbPick.Height = pi != null ? 26 : 0;
             lbPick.Text = pi != null ? L.T("Punto: ", "Point: ") + pi.Text(cur.Built) + L.T("   (clic per toglierlo)", "   (click to clear)") : "";
             ShowStats();
@@ -1554,6 +1625,7 @@ namespace CorbolZ
             view.SetScene(p.Built, false);
             if (p.Camera != null && p.Built != null) view.Camera = p.Camera;
             FillSliders();
+            FillViews();
             FillSteps();
             if (p.Built == null && p.Scene != null && !p.Building) Build(p, AiJson.Parse(AiJson.Json.Serialize(p.Scene)), false, err => { if (err != null && p == cur) stWarn.Text = err; });
             ShowStats();
@@ -1729,6 +1801,7 @@ namespace CorbolZ
             if (old != null)
             {
                 if (old != cur) Activate(old);
+                if (SceneBuilder.ViewNames(scene).Count > 0) ((IDictionary<string, object>)scene)["show"] = SceneBuilder.Shown(old.Scene);   // resta la vista scelta
                 SetScene(old, scene, null, err => { old.Dirty = false; UpdateTitle(); });
                 return "ok";
             }

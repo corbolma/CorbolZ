@@ -36,6 +36,8 @@ namespace CorbolZ
         public string InputText = "";
         public double[] Camera;              // inquadratura salvata quando si passa a un'altra scheda
         public int UntitledNo;
+        public string[] LastCard;            // l'ultima scheda scritta nel riquadro, e dove finisce
+        public int LastCardEnd;
 
         public bool Busy { get { return AiCancel != null || Building; } }
 

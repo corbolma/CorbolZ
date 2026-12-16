@@ -23,9 +23,11 @@ namespace CorbolZ
         public SceneObj Obj;
         public double U, V, X, Y, Z, W;
         public string Detail;
+        public string[] Card;            // domanda, risposta, nota
         public string Text(BuiltScene s)
         {
             if (!string.IsNullOrEmpty(Detail)) return Obj.Name + ":  " + Detail;
+            if (Card != null && Card.Length > 0) return Obj.Name + ":  " + Card[0];
             var ci = CultureInfo.CurrentCulture;
             string head = Obj.Kind == "surface" ? string.Format(ci, "u = {0:0.#####}, v = {1:0.#####}", U, V)
                         : Obj.Kind == "curve" ? string.Format(ci, "t = {0:0.#####}", U) : string.Format(ci, "n = {0:0}", U);
@@ -168,7 +170,17 @@ namespace CorbolZ
             foreach (var o in scene.Objects)
             {
                 GeometryModel3D g = o.Kind == "surface" ? SurfaceMesh(o) : o.Kind == "curve" ? CurveMesh(o) : o.Kind == "points" ? PointsMesh(o) : null;
-                if (g != null) { if (o.Opacity < 1) trans.Add(g); else solid.Children.Add(g); }
+                if (g != null && o.Opacity >= 1) solid.Children.Add(g);
+                else if (g != null)
+                {
+                    // prima quasi invisibile: fissa la profondità, e sotto il primo strato non si disegna altro
+                    if (!o.Back)
+                    {
+                        var veil = new DiffuseMaterial(new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)));
+                        trans.Add(new GeometryModel3D(g.Geometry, veil) { BackMaterial = veil });
+                    }
+                    trans.Add(g);
+                }
                 AddLabels(o);
             }
             foreach (var t in trans) solid.Children.Add(t);   // i trasparenti per ultimi
@@ -549,7 +561,7 @@ namespace CorbolZ
                 if (string.IsNullOrEmpty(o.Labels[i]) || Bad(o.X[i]) || Bad(o.Y[i]) || Bad(o.Z[i]) || Bad(o.W[i]) || !Inside(o, i)) continue;
                 int k = i;
                 double up = o.Kind == "text" ? 0 : 2.4 * Math.Max(1, o.Size);
-                AddLabel(o.Labels[i], o.Kind == "text" ? 15 : 12.5, o.Kind == "text", c, () => Map(o.X[k], o.Y[k], o.Z[k], o.W[k]) + new Vector3D(0, 0, up), o.Kind == "text");
+                AddLabel(o.Labels[i], o.Kind == "text" ? 15 : 12.5, o.Kind == "text", c, () => Map(o.X[k], o.Y[k], o.Z[k], o.W[k]) + (scene.Flat ? new Vector3D(0, up, 0) : new Vector3D(0, 0, up)), o.Kind == "text");
             }
         }
 
@@ -614,10 +626,11 @@ namespace CorbolZ
         }
 
         // Gira attorno alla scena (pulsante Gira)
-        public void OrbitBy(double degrees) { yaw = (yaw + degrees) % 360; UpdateCamera(); }
+        public void OrbitBy(double degrees) { if (scene != null && scene.Flat) return; yaw = (yaw + degrees) % 360; UpdateCamera(); }
 
         public void SetView(View v)
         {
+            if (scene != null && scene.Flat) { yaw = scene.Yaw; pitch = scene.Pitch; ZoomToFit(); return; }
             switch (v)
             {
                 case View.Front: yaw = -90; pitch = 0; break;
@@ -636,7 +649,8 @@ namespace CorbolZ
             double w = ActualWidth, h = ActualHeight;
             if (w < 10 || h < 10) { w = 1000; h = 700; }
             var b = bounds.IsEmpty ? new Rect3D(-50, -50, -35, 100, 100, 70) : bounds;
-            if (scene != null && !scene.Frame)   // senza la scatola gli angoli sono vuoti: si inquadra più da vicino
+            if (scene != null && scene.Flat) b = new Rect3D(b.X, b.Y, b.Z + b.SizeZ / 2, b.SizeX, b.SizeY, 0);
+            else if (scene != null && !scene.Frame)   // senza la scatola gli angoli sono vuoti: si inquadra più da vicino
                 b = new Rect3D(b.X + b.SizeX * 0.19, b.Y + b.SizeY * 0.19, b.Z + b.SizeZ * 0.19, b.SizeX * 0.62, b.SizeY * 0.62, b.SizeZ * 0.62);
             target = new Point3D(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + b.SizeZ / 2);
             double y = yaw * Math.PI / 180, p = pitch * Math.PI / 180;
@@ -654,7 +668,7 @@ namespace CorbolZ
                 need = Math.Max(need, Math.Abs(Vector3D.DotProduct(v, right)) / tx - depth);
                 need = Math.Max(need, Math.Abs(Vector3D.DotProduct(v, up)) / ty - depth);
             }
-            distance = need * 1.18 + 12;
+            distance = scene != null && scene.Flat ? need * 1.12 : need * 1.18 + 12;
             UpdateCamera();
         }
 
@@ -698,7 +712,7 @@ namespace CorbolZ
                 if (Rotated4 != null) Rotated4();
                 return;
             }
-            if (dragging == MouseButton.Left && !shift)
+            if (dragging == MouseButton.Left && !shift && !(scene != null && scene.Flat))
             {
                 yaw -= dx * 0.4;
                 pitch = Math.Max(-89.99, Math.Min(89.99, pitch + dy * 0.4));
@@ -737,6 +751,7 @@ namespace CorbolZ
                 Func<double[], double> mix = v => v[a] * wa + v[b] * wb + v[c] * wc;
                 info = new PickInfo { Obj = o, U = mix(o.U), V = mix(o.V), X = mix(o.X), Y = mix(o.Y), Z = mix(o.Z), W = mix(o.W) };
                 if (o.Kind == "points" && o.Details != null) info.Detail = o.Details[a];
+                if (o.Kind == "points" && o.Cards != null) info.Card = o.Cards[a];
                 // una superficie quasi trasparente lascia passare il clic: conta solo se dietro non c'è altro
                 if (o.Kind == "surface" && o.Opacity < 0.5) { glass = glass ?? info; info = null; return HitTestResultBehavior.Continue; }
                 return HitTestResultBehavior.Stop;
